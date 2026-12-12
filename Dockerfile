@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1
 
-# Pinned to lightweight n8n 1.x for 512 MB RAM tiers (override via --build-arg N8N_VERSION=x.y.z)
-ARG N8N_VERSION=1.81.4
+# Pinned to mid-2025 n8n 1.x sweet spot for 512 MB RAM tiers
+# Deploy se pehle hub.docker.com/r/n8nio/n8n/tags par exact tag verify kar lein (e.g., 1.88.x - 1.95.x)
+ARG N8N_VERSION=1.90.0
 FROM docker.io/n8nio/n8n:${N8N_VERSION}
 
 # OCI Standard Metadata (Isolated Instance 2 Identity)
-LABEL org.opencontainers.image.title="Universal n8n 1.x Production Container - Instance 2 (512MB RAM Optimized + Keep-Alive)" \
-      org.opencontainers.image.description="Isolated second n8n 1.x instance with separate storage paths, DB table prefix, low-RAM tuning, auto heap sizing, and optional self-ping"
+LABEL org.opencontainers.image.title="Universal n8n 1.x Production Container - Instance 2 (Mid-2025 512MB RAM Optimized)" \
+      org.opencontainers.image.description="Isolated second n8n 1.x mid-2025 instance with separate storage paths, DB table prefix, stricter low-RAM tuning, auto heap sizing, and optional self-ping"
 
 # Core Network, Isolation, Reverse Proxy, Memory-Safe & Self-Ping Defaults (all overridable via platform env vars)
 ENV N8N_INSTANCE_NAME=n8n-instance-2 \
@@ -24,8 +25,10 @@ ENV N8N_INSTANCE_NAME=n8n-instance-2 \
     N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true \
     N8N_DIAGNOSTICS_ENABLED=false \
     N8N_VERSION_NOTIFICATIONS_ENABLED=false \
+    N8N_TEMPLATES_ENABLED=false \
+    N8N_PERSONALIZATION_ENABLED=false \
     N8N_METRICS=false \
-    # Low-RAM & Storage Protection (512MB Free Tier Safe)
+    # Low-RAM & Storage Protection (512MB Free Tier Safe for Mid-2025 1.x)
     N8N_RUNNERS_ENABLED=false \
     N8N_DEFAULT_BINARY_DATA_MODE=filesystem \
     N8N_CONCURRENCY_PRODUCTION_LIMIT=2 \
@@ -87,7 +90,7 @@ if [ -z "${N8N_SECURE_COOKIE:-}" ]; then
   esac
 fi
 
-# 5. Auto-tune Node.js V8 Heap from Container cgroup RAM Limit (60% cap = ~307MB on 512MB tiers)
+# 5. Auto-tune Node.js V8 Heap from Container cgroup RAM Limit (55% cap = ~281MB on 512MB tiers for safer headroom)
 if [ -z "${NODE_OPTIONS:-}" ]; then
   MEM_LIMIT_BYTES=""
   if [ -r /sys/fs/cgroup/memory.max ]; then
@@ -115,13 +118,13 @@ if [ -z "${NODE_OPTIONS:-}" ]; then
   if [ -n "$MEM_LIMIT_BYTES" ]; then
     MEM_MB=$((MEM_LIMIT_BYTES / 1024 / 1024))
     if [ "$MEM_MB" -gt 0 ] && [ "$MEM_MB" -le 8192 ]; then
-      HEAP_MB=$((MEM_MB * 60 / 100))
+      HEAP_MB=$((MEM_MB * 55 / 100))
       if [ "$HEAP_MB" -lt 256 ]; then HEAP_MB=256; fi
       if [ "$HEAP_MB" -gt 4096 ]; then HEAP_MB=4096; fi
       export NODE_OPTIONS="--max-old-space-size=${HEAP_MB}"
     fi
   elif [ -n "${RENDER:-}" ]; then
-    export NODE_OPTIONS="--max-old-space-size=307"
+    export NODE_OPTIONS="--max-old-space-size=280"
   fi
 fi
 
