@@ -20,7 +20,7 @@ ENV N8N_INSTANCE_NAME=n8n-instance-2 \
     # Instance 2 Isolation (prevents storage, binary, and DB table mix-up with Instance 1)
     N8N_USER_FOLDER=/home/node/n8n-instance-2 \
     N8N_BINARY_DATA_STORAGE_PATH=/home/node/n8n-instance-2/binaryData \
-    DB_TABLE_PREFIX=n8n2_ \
+    DB_TABLE_PREFIX=n8n \
     # Modern Security & Hygiene (disables background extras to save RAM)
     N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true \
     N8N_DIAGNOSTICS_ENABLED=false \
@@ -50,7 +50,7 @@ set -eu
 # 0. Instance 2 Isolation Startup Log & Security Guardrail
 INSTANCE_TAG="${N8N_INSTANCE_NAME:-n8n-instance-2}"
 echo "[${INSTANCE_TAG}] Booting isolated n8n instance..."
-echo "[${INSTANCE_TAG}] User Folder: ${N8N_USER_FOLDER:-/home/node/n8n-instance-2} | Table Prefix: ${DB_TABLE_PREFIX:-n8n2_}"
+echo "[${INSTANCE_TAG}] User Folder: ${N8N_USER_FOLDER:-/home/node/n8n-instance-2} | Table Prefix: ${DB_TABLE_PREFIX:-n8n}"
 if [ -z "${N8N_ENCRYPTION_KEY:-}" ]; then
   echo "[${INSTANCE_TAG}] WARNING: N8N_ENCRYPTION_KEY is not set. Set a unique key (different from Instance 1) in your platform env vars."
 fi
