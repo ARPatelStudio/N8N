@@ -1,13 +1,12 @@
 # syntax=docker/dockerfile:1
 
-# Verified final 2025 n8n 1.x release on Docker Hub (released 2025-12-31, linux/amd64, Node 22.21.0)
-# Tip: Same 1.123 codebase with 2026 security patches chahiye ho toh 1.123.104 use kar sakte hain
-ARG N8N_VERSION=1.123.10
+# Pinned to lightweight n8n 1.x for 512 MB RAM tiers (override via --build-arg N8N_VERSION=x.y.z)
+ARG N8N_VERSION=1.81.4
 FROM docker.io/n8nio/n8n:${N8N_VERSION}
 
 # OCI Standard Metadata (Isolated Instance 2 Identity)
-LABEL org.opencontainers.image.title="Universal n8n 1.123.10 Production Container - Instance 2 (512MB RAM Tuned)" \
-      org.opencontainers.image.description="Isolated second n8n Dec-2025 1.123.10 instance with separate storage paths, DB table prefix, strict 512MB RAM heap cap, and optional self-ping"
+LABEL org.opencontainers.image.title="Universal n8n 1.x Production Container - Instance 2 (512MB RAM Optimized + Keep-Alive)" \
+      org.opencontainers.image.description="Isolated second n8n 1.x instance with separate storage paths, DB table prefix, low-RAM tuning, auto heap sizing, and optional self-ping"
 
 # Core Network, Isolation, Reverse Proxy, Memory-Safe & Self-Ping Defaults (all overridable via platform env vars)
 ENV N8N_INSTANCE_NAME=n8n-instance-2 \
@@ -20,22 +19,20 @@ ENV N8N_INSTANCE_NAME=n8n-instance-2 \
     # Instance 2 Isolation (prevents storage, binary, and DB table mix-up with Instance 1)
     N8N_USER_FOLDER=/home/node/n8n-instance-2 \
     N8N_BINARY_DATA_STORAGE_PATH=/home/node/n8n-instance-2/binaryData \
-    DB_TABLE_PREFIX=n8n \
-    # Modern Security & Hygiene (disables background extras to save RAM)
+    DB_TABLE_PREFIX=n8n2_ \
+    # Modern Security & Hygiene
     N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true \
     N8N_DIAGNOSTICS_ENABLED=false \
     N8N_VERSION_NOTIFICATIONS_ENABLED=false \
-    N8N_TEMPLATES_ENABLED=false \
-    N8N_PERSONALIZATION_ENABLED=false \
     N8N_METRICS=false \
-    # Strict Low-RAM & Storage Protection (512MB Free Tier Safe for n8n 1.123.x)
+    # Low-RAM & Storage Protection (512MB Free Tier Safe)
     N8N_RUNNERS_ENABLED=false \
     N8N_DEFAULT_BINARY_DATA_MODE=filesystem \
-    N8N_CONCURRENCY_PRODUCTION_LIMIT=1 \
+    N8N_CONCURRENCY_PRODUCTION_LIMIT=2 \
     DB_SQLITE_POOL_SIZE=2 \
     EXECUTIONS_DATA_PRUNE=true \
     EXECUTIONS_DATA_MAX_AGE=168 \
-    EXECUTIONS_DATA_PRUNE_MAX_COUNT=3000 \
+    EXECUTIONS_DATA_PRUNE_MAX_COUNT=5000 \
     EXECUTIONS_DATA_SAVE_ON_SUCCESS=none \
     EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false \
     # Optional Self-Ping Keep-Alive (staggered 540s = 9 min so Instance 1 and 2 do not spike together)
@@ -50,7 +47,7 @@ set -eu
 # 0. Instance 2 Isolation Startup Log & Security Guardrail
 INSTANCE_TAG="${N8N_INSTANCE_NAME:-n8n-instance-2}"
 echo "[${INSTANCE_TAG}] Booting isolated n8n instance..."
-echo "[${INSTANCE_TAG}] User Folder: ${N8N_USER_FOLDER:-/home/node/n8n-instance-2} | Table Prefix: ${DB_TABLE_PREFIX:-n8n}"
+echo "[${INSTANCE_TAG}] User Folder: ${N8N_USER_FOLDER:-/home/node/n8n-instance-2} | Table Prefix: ${DB_TABLE_PREFIX:-n8n2_}"
 if [ -z "${N8N_ENCRYPTION_KEY:-}" ]; then
   echo "[${INSTANCE_TAG}] WARNING: N8N_ENCRYPTION_KEY is not set. Set a unique key (different from Instance 1) in your platform env vars."
 fi
@@ -90,7 +87,7 @@ if [ -z "${N8N_SECURE_COOKIE:-}" ]; then
   esac
 fi
 
-# 5. Auto-tune Node.js V8 Heap from Container cgroup RAM Limit (54% cap = ~276MB on 512MB tiers)
+# 5. Auto-tune Node.js V8 Heap from Container cgroup RAM Limit (60% cap = ~307MB on 512MB tiers)
 if [ -z "${NODE_OPTIONS:-}" ]; then
   MEM_LIMIT_BYTES=""
   if [ -r /sys/fs/cgroup/memory.max ]; then
@@ -118,13 +115,13 @@ if [ -z "${NODE_OPTIONS:-}" ]; then
   if [ -n "$MEM_LIMIT_BYTES" ]; then
     MEM_MB=$((MEM_LIMIT_BYTES / 1024 / 1024))
     if [ "$MEM_MB" -gt 0 ] && [ "$MEM_MB" -le 8192 ]; then
-      HEAP_MB=$((MEM_MB * 54 / 100))
+      HEAP_MB=$((MEM_MB * 60 / 100))
       if [ "$HEAP_MB" -lt 256 ]; then HEAP_MB=256; fi
       if [ "$HEAP_MB" -gt 4096 ]; then HEAP_MB=4096; fi
       export NODE_OPTIONS="--max-old-space-size=${HEAP_MB}"
     fi
   elif [ -n "${RENDER:-}" ]; then
-    export NODE_OPTIONS="--max-old-space-size=276"
+    export NODE_OPTIONS="--max-old-space-size=307"
   fi
 fi
 
